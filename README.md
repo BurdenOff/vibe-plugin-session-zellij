@@ -4,6 +4,13 @@
 
 > Zellij + ttyd session provider — terminal workspace with floating panes.
 
+## Supported platforms
+
+Linux and macOS. The package declares `"os": ["linux", "darwin"]`, so the agent
+refuses to load it on Windows: the web terminal of a zellij session is served by
+ttyd, which does not work reliably on Windows. On Windows, sessions run on
+`@vibecontrols/vibe-plugin-session-wezterm`, which the agent installs by default.
+
 ## Install
 
 ```bash
