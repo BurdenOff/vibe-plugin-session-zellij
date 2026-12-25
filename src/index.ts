@@ -6,7 +6,8 @@
  * Zellij sessions for terminal session management and ttyd for
  * browser-accessible web terminals.
  *
- * Cross-platform: works on Windows, macOS, and Linux.
+ * Runs on macOS and Linux. Windows is not supported (see
+ * unsupportedPlatformReason); WezTerm is the Windows provider.
  * Uses `script` command for headless Zellij session creation.
  */
 
@@ -1755,7 +1756,7 @@ class ZellijSessionProvider implements SessionProvider {
         clipboard: false,
         search: true,
       },
-      platform: ["linux", "macos", "windows"],
+      platform: ["linux", "macos"],
     };
   }
 
@@ -2217,9 +2218,40 @@ function manualInstructionFor(tool: "zellij" | "ttyd"): string {
       : "see https://github.com/tsl0922/ttyd/releases for prebuilt binaries";
 }
 
-function createPrereqsRoutes() {
+/**
+ * Why this provider cannot run on `platform`, or null when it can. The web
+ * terminal of a zellij session is served by ttyd, and the Windows builds of
+ * ttyd that are released today crash on the first viewer, so on Windows the
+ * WezTerm provider (with its own pane server) is the supported one. The
+ * prerequisites say so instead of reporting a working setup (BOFF-33914).
+ */
+export function unsupportedPlatformReason(
+  platform: NodeJS.Platform = process.platform,
+): string | null {
+  if (platform !== "win32") return null;
+  return "Zellij sessions are not supported on Windows: their web terminal needs ttyd, which does not work reliably there. Use the WezTerm session provider (@vibecontrols/vibe-plugin-session-wezterm), which the agent installs on Windows, and remove this plugin with: vibe plugin remove @vibecontrols/vibe-plugin-session-zellij";
+}
+
+export function createPrereqsRoutes(
+  platform: NodeJS.Platform = process.platform,
+) {
+  const unsupported = unsupportedPlatformReason(platform);
   return new Elysia({ prefix: "/prereqs" })
     .get("/status", () => {
+      if (unsupported) {
+        return {
+          satisfied: false,
+          unsupportedPlatform: true,
+          missing: [
+            {
+              name: "zellij",
+              kind: "binary" as const,
+              requiresSudo: false,
+              reason: unsupported,
+            },
+          ],
+        };
+      }
       const zellijOk = resolveBinary("zellij") !== null;
       const ttydOk = resolveBinary("ttyd") !== null;
       const missing: Array<{
@@ -2236,6 +2268,15 @@ function createPrereqsRoutes() {
       return { satisfied: missing.length === 0, missing };
     })
     .post("/install", async () => {
+      if (unsupported) {
+        return {
+          ok: false,
+          unsupportedPlatform: true,
+          installed: [],
+          pendingSudo: [],
+          errors: [{ name: "zellij", message: unsupported }],
+        };
+      }
       const installed: string[] = [];
       const pendingSudo: PendingSudo[] = [];
       const errors: Array<{ name: string; message: string }> = [];
@@ -2294,6 +2335,9 @@ export const createPlugin: VibePluginFactory = (
   // delegates to provider.
   const lifecycle = createLifecycleHooks({
     name: PLUGIN_NAME,
+    // Not registered as a session provider on Windows; see
+    // unsupportedPlatformReason().
+    skipPlatforms: ["win32"],
     telemetryEventName: `${PLUGIN_NAME}.ready`,
     onInit: async (services: HostServices) => {
       new ProviderRegistry(services).registerProvider(
