@@ -52,11 +52,13 @@ describe("BOFF-33914: session-zellij platform support", () => {
       )
     ).json()) as {
       ok: boolean;
+      unsupportedPlatform?: boolean;
       pendingSudo: unknown[];
       installed: unknown[];
       errors: Array<{ name: string; message: string }>;
     };
     expect(install.ok).toBe(false);
+    expect(install.unsupportedPlatform).toBe(true);
     expect(install.pendingSudo).toEqual([]);
     expect(install.installed).toEqual([]);
     expect(install.errors[0]?.message).toContain("not supported on Windows");

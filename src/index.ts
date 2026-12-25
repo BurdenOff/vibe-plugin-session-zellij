@@ -2225,6 +2225,10 @@ function manualInstructionFor(tool: "zellij" | "ttyd"): string {
  * WezTerm provider (with its own pane server) is the supported one. The
  * prerequisites say so instead of reporting a working setup (BOFF-33914).
  */
+// The Windows branches elsewhere in this file (download URLs, spawn arguments,
+// manual install text) are kept on purpose: zellij ships a Windows build, and
+// they are what Windows support needs once its web terminal no longer depends
+// on ttyd there.
 export function unsupportedPlatformReason(
   platform: NodeJS.Platform = process.platform,
 ): string | null {
