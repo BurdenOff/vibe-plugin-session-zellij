@@ -41,7 +41,7 @@ import {
   type ToolPlatform,
 } from "@vibecontrols/plugin-sdk/install";
 import { sanitizeSessionEnvironment } from "./env-security.js";
-import { createSingleFlight } from "./single-flight.js";
+import { createSingleFlight, type SingleFlight } from "./single-flight.js";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -1206,7 +1206,8 @@ class ZellijSessionProvider implements SessionProvider {
 
   // Concurrent starts of one session's terminal share one start, so a
   // second ttyd is never spawned for the same session (BOFF-34024).
-  private readonly terminalStart = createSingleFlight<TerminalInfo>();
+  private readonly terminalStart: SingleFlight<TerminalInfo> =
+    createSingleFlight<TerminalInfo>();
 
   async startTerminal(sessionId: string, port?: number): Promise<TerminalInfo> {
     return this.terminalStart(sessionId, () =>
@@ -1375,6 +1376,9 @@ class ZellijSessionProvider implements SessionProvider {
   }
 
   async stopTerminal(sessionId: string): Promise<void> {
+    // A start still running would record its ttyd after this stop looked:
+    // wait for it, so the stop ends that ttyd too (BOFF-34024).
+    await this.terminalStart.settled(sessionId);
     const pid = this.ttydPids.get(sessionId);
     if (!pid) {
       this.log.debug("No ttyd process found for session", { sessionId });
